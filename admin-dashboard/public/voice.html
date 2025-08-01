@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice-Based Roommate Survey</title>
+
+     <!-- Omnidim Widget Embed -->
+  <script id="omnidimension-web-widget" async src="https://backend.omnidim.io/web_widget.js?secret_key=4fe271bc3e67502bf64b9bde2cf96dd4"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="bg-white p-6 rounded-lg shadow-lg w-full max-w-2xl">
+        <h1 class="text-2xl font-bold text-center text-blue-600 mb-4">🎙️ Voice-Based Roommate Survey</h1>
+        <form id="surveyForm" class="space-y-6">
+            <div>
+                <label for="voiceSummary" class="block text-gray-700 text-sm font-bold mb-2">
+                    Paste the final summary from the voice agent here:
+                </label>
+                <textarea
+                    id="voiceSummary"
+                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700"
+                    rows="5"
+                    placeholder="Enter your voice summary (e.g., name: Lenna, sleep_schedule: early_bird, ...)"
+                ></textarea>
+            </div>
+
+            <div class="space-y-4">
+                <h2 class="text-lg font-semibold text-gray-700">🏠 Room Preferences</h2>
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-2">
+                        Do you prefer a room near the window?
+                    </label>
+                    <div class="flex space-x-4">
+                        <label class="flex items-center">
+                            <input type="radio" name="windowPreference" value="yes" class="mr-2" checked />
+                            <span>Yes</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="radio" name="windowPreference" value="no" class="mr-2" />
+                            <span>No</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="floorPreference" class="block text-gray-700 text-sm font-bold mb-2">
+                        Preferred floor:
+                    </label>
+                    <select
+                        id="floorPreference"
+                        name="floorPreference"
+                        class="shadow border rounded w-full py-2 px-3 text-gray-700"
+                    >
+                        <option value="1st">1st</option>
+                        <option value="2nd">2nd</option>
+                        <option value="3rd">3rd</option>
+                    </select>
+                </div>
+            </div>
+
+            <button
+                type="submit"
+                class="w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700"
+            >
+                🧠 Extract & Continue
+            </button>
+        </form>
+        <div id="error" class="hidden mt-4 p-2 bg-red-100 text-red-700 rounded"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('surveyForm');
+        const errorDiv = document.getElementById('error');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const voiceSummary = document.getElementById('voiceSummary').value;
+            const windowPreference = document.querySelector('input[name="windowPreference"]:checked').value;
+            const floorPreference = document.getElementById('floorPreference').value;
+
+            try {
+                const response = await fetch('http://localhost:5000/submit-profile', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        voiceSummary,
+                        windowPreference,
+                        floorPreference,
+                    }),
+                });
+
+                const text = await response.text();
+                console.log('Raw server response:', text);
+
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch (err) {
+                    console.error('JSON parse error:', err);
+                    errorDiv.textContent = 'Invalid server response. Please try again.';
+                    errorDiv.classList.remove('hidden');
+                    return;
+                }
+
+                if (response.ok) {
+                    console.log('Submission successful:', data);
+                    errorDiv.classList.add('hidden');
+                    // Send match result to parent window (React)
+                    window.parent.postMessage({
+                        type: 'surveyComplete',
+                        matchResult: data,
+                    }, 'http://localhost:3000');
+                } else {
+                    console.error('Submission error:', data.error || 'Unknown error');
+                    errorDiv.textContent = `Submission error: ${data.error || 'Unknown error'}`;
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('Fetch error:', err);
+                errorDiv.textContent = 'An error occurred. Please try again.';
+                errorDiv.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
